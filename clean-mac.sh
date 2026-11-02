@@ -111,13 +111,24 @@ clean_docker_volumes() {
 
 empty_trash() {
     echo "⏳ Emptying Trash..."
+    # ~/.Trash is protected by macOS privacy controls (TCC): without Full Disk
+    # Access for the terminal, even sudo gets "Operation not permitted".
+    # Asking Finder to empty the Trash avoids that (it also empties the
+    # Trash on external volumes). The first run may ask to allow your
+    # terminal to control Finder.
+    if osascript -e 'tell application "Finder" to empty trash' >/dev/null 2>&1; then
+        update_status "✅ Trash emptied"
+        return
+    fi
+
+    # Fallback: delete directly (requires Full Disk Access for the terminal)
     TRASH_DIR="$HOME/.Trash"
-    if [ -d "$TRASH_DIR" ]; then
-        sudo rm -rf "$TRASH_DIR"/* 2>/dev/null || \
-        update_status "⚠️ Some items in the Trash could not be removed"
+    if [ ! -d "$TRASH_DIR" ]; then
+        update_status "❌ Trash directory not found"
+    elif sudo find "$TRASH_DIR" -mindepth 1 -delete 2>/dev/null; then
         update_status "✅ Trash emptied"
     else
-        update_status "❌ Trash directory not found"
+        update_status "⚠️ Could not empty Trash. Allow your terminal to control Finder (System Settings → Privacy & Security → Automation) or grant it Full Disk Access"
     fi
 }
 
